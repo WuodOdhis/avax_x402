@@ -1,0 +1,30 @@
+# Node/PNPM
+node_modules
+.pnpm-store
+.DS_Store
+
+# Env
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+
+# Build outputs
+dist
+.next
+out
+coverage
+
+# Foundry
+cache
+out
+lib
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+

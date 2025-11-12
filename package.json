@@ -1,0 +1,19 @@
+{
+  "name": "hack2build-ai-payments",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "pnpm --filter @hack2build/web dev",
+    "dev:agent": "pnpm --filter @hack2build/agent-server dev",
+    "test:contracts": "pnpm --filter @hack2build/contracts test",
+    "build:contracts": "pnpm --filter @hack2build/contracts build",
+    "deploy:contracts": "pnpm --filter @hack2build/scripts deploy",
+    "register:agent": "pnpm --filter @hack2build/scripts register",
+    "demo": "pnpm --filter @hack2build/scripts demo"
+  }
+}
+
+

@@ -1,0 +1,21 @@
+{
+  "name": "@hack2build/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "deploy": "pnpm build && node dist/deployContracts.js",
+    "register": "pnpm build && node dist/registerAgent.js",
+    "demo": "pnpm build && node dist/demoRun.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ethers": "^5.7.2"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  }
+}
+
+

@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Minimal global styles for a clean MVP UI */
+body {
+  @apply bg-neutral-50 text-neutral-900;
+}
+
+
