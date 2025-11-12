@@ -1,0 +1,24 @@
+{
+  "schema": "eip-8004-agent-metadata@1",
+  "name": "Summarizer",
+  "agentId": "0x563a89209fd80246319b8957caed0d22f7ee879da49c01962a402f25e5bf0fff",
+  "version": "0.1.0",
+  "description": "Summarizes text into 1-2 sentences.",
+  "capabilities": [
+    "summarize:text"
+  ],
+  "runtime": {
+    "payEndpoint": "/verify",
+    "http402": true
+  },
+  "payments": {
+    "currency": "USDC.e",
+    "token": "0x5425890298aed601595a70AB815c96711a31Bc65",
+    "chainId": 43113,
+    "price": "10000",
+    "unit": "wei(6)"
+  },
+  "server": {
+    "baseUrl": "http://localhost:4000"
+  }
+}

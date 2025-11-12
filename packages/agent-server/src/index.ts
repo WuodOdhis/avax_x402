@@ -64,6 +64,14 @@ app.get('/agent/:id', (req: Request, res: Response) => {
   const price = '10000'; // 0.01 USDC.e (6 decimals)
   // If the incoming id is a keccak hash, map it to a known task
   const task = AGENT_ID_TO_TASK[req.params.id] || (TASKS[req.params.id] ? req.params.id : 'summarizer');
+  // x402 headers for interoperability
+  res.set('Content-Type', 'application/json');
+  res.set('x402-price', price);
+  res.set('x402-currency', 'USDC.e');
+  res.set('x402-token', USDC_ADDRESS || '');
+  res.set('x402-payee', PAYEE || '');
+  res.set('x402-pay-endpoint', '/verify');
+  res.set('x402-chain-id', '43113');
   res.status(402).json({
     error: 'Payment Required',
     x402: {
@@ -87,6 +95,42 @@ app.post('/verify', async (req: Request, res: Response) => {
     const receipt = await provider.getTransactionReceipt(txHash);
     if (!receipt || receipt.status !== 1) {
       return res.status(400).json({ verified: false, error: 'Transaction not found or failed' });
+    }
+    // Minimal confirmations for demo robustness
+    const currentBlock = await provider.getBlockNumber();
+    const confirmations = receipt.blockNumber ? (currentBlock - receipt.blockNumber) : 0;
+    if (confirmations < 1) {
+      // optional: enforce >= 1 confirmations
+    }
+
+    // Trustless verification: parse ERC20 Transfer logs and validate token/payee/amount
+    const requiredAmount = '10000'; // 0.01 USDC.e
+    const erc20Iface = new ethers.utils.Interface([
+      'event Transfer(address indexed from, address indexed to, uint256 value)'
+    ]);
+    const transferTopic = erc20Iface.getEventTopic('Transfer');
+    let foundValidPayment = false;
+
+    for (const log of receipt.logs || []) {
+      if (USDC_ADDRESS && log.address.toLowerCase() !== USDC_ADDRESS.toLowerCase()) continue;
+      if (!log.topics || log.topics.length < 3 || log.topics[0] !== transferTopic) continue;
+      try {
+        const parsed = erc20Iface.parseLog(log);
+        const to = (parsed.args.to as string).toLowerCase();
+        const value = parsed.args.value as ethers.BigNumber;
+        if (to === PAYEE.toLowerCase() && value.gte(ethers.BigNumber.from(requiredAmount))) {
+          foundValidPayment = true;
+          break;
+        }
+      } catch {
+        // ignore non-matching logs
+      }
+    }
+    if (!foundValidPayment) {
+      return res.status(400).json({
+        verified: false,
+        error: 'Payment log not found for expected token/payee/amount'
+      });
     }
     // Optional: record proof to PaymentReceipt (requires a signer)
     if (paymentReceipt) {

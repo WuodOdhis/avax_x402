@@ -82,9 +82,19 @@ export default function AgentPage({ params }: { params: { id: string } }) {
       setStatus('Connecting wallet...');
       const signer = await connect();
       const token = new ethers.Contract(config.usdc, ERC20_ABI, signer);
+      const from = await signer.getAddress();
+      const priceBN = ethers.BigNumber.from(price);
+      // Check allowance and approve if needed
+      setStatus('Checking allowance...');
+      const currentAllowance: ethers.BigNumber = await token.allowance(from, payee);
+      if (currentAllowance.lt(priceBN)) {
+        setStatus('Approving USDC.e...');
+        const approveTx = await token.approve(payee, priceBN);
+        await approveTx.wait();
+      }
 
       setStatus('Sending payment...');
-      const tx = await token.transfer(payee, price);
+      const tx = await token.transfer(payee, priceBN);
       setTxHash(tx.hash);
       await tx.wait();
       setStatus('Payment confirmed. Verifying...');

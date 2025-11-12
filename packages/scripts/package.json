@@ -6,7 +6,10 @@
     "build": "tsc -p tsconfig.json",
     "deploy": "pnpm build && node dist/deployContracts.js",
     "register": "pnpm build && node dist/registerAgent.js",
-    "demo": "pnpm build && node dist/demoRun.js"
+    "demo": "pnpm build && node dist/demoRun.js",
+    "genmeta": "pnpm build && node dist/generateAgentMetadata.js",
+    "test:x402": "pnpm build && node dist/test_x402_client.js",
+    "e2e:anvil": "pnpm build && node dist/e2e_local_anvil.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

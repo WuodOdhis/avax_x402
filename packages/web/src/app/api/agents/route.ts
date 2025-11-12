@@ -10,7 +10,13 @@ export async function GET() {
       return NextResponse.json({ error: 'Missing AGENTREGISTRY_ADDRESS' }, { status: 500 });
     }
 
-    // Use direct RPC call with fetch for better reliability
+    // Build event topic with the updated signature (includes metadataHash)
+    const iface = new ethers.utils.Interface([
+      'event AgentRegistered(bytes32 indexed agentId, address owner, string metadataURI, bytes32 metadataHash)'
+    ]);
+    const topic = iface.getEventTopic('AgentRegistered');
+
+    // Use direct RPC call with fetch for reliability
     const rpcPayload = {
       jsonrpc: '2.0',
       method: 'eth_getLogs',
@@ -18,7 +24,7 @@ export async function GET() {
         fromBlock: '0x2d6ef6e', // Deploy block
         toBlock: 'latest',
         address: registryAddress,
-        topics: ['0x186c9e760261cf9d36dfc9a09ca598dbff789d7d4201868118b92d46e56dac80'] // AgentRegistered topic
+        topics: [topic] // AgentRegistered topic
       }],
       id: 1
     };
@@ -41,12 +47,7 @@ export async function GET() {
     }
 
     const logs = rpcResult.result || [];
-    const agents: { agentId: string; owner: string; metadataURI: string }[] = [];
-    
-    // Parse logs manually
-    const iface = new ethers.utils.Interface([
-      'event AgentRegistered(bytes32 indexed agentId, address owner, string metadataURI)'
-    ]);
+    const agents: { agentId: string; owner: string; metadataURI: string; metadataHash?: string }[] = [];
     
     for (const log of logs) {
       try {
@@ -54,7 +55,8 @@ export async function GET() {
         agents.push({
           agentId: parsed.args.agentId,
           owner: parsed.args.owner.toLowerCase(),
-          metadataURI: parsed.args.metadataURI
+          metadataURI: parsed.args.metadataURI,
+          metadataHash: parsed.args.metadataHash
         });
       } catch (parseError) {
         console.error('Failed to parse log:', parseError);

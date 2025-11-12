@@ -1,0 +1,24 @@
+{
+  "schema": "eip-8004-agent-metadata@1",
+  "name": "Sentiment",
+  "agentId": "0xf072ff2df455735d5bc1ceaab5cc298c3f16c2bb97689427a6b69f011aa79b2a",
+  "version": "0.1.0",
+  "description": "Simple sentiment classifier.",
+  "capabilities": [
+    "sentiment:text"
+  ],
+  "runtime": {
+    "payEndpoint": "/verify",
+    "http402": true
+  },
+  "payments": {
+    "currency": "USDC.e",
+    "token": "0x5425890298aed601595a70AB815c96711a31Bc65",
+    "chainId": 43113,
+    "price": "10000",
+    "unit": "wei(6)"
+  },
+  "server": {
+    "baseUrl": "http://localhost:4000"
+  }
+}

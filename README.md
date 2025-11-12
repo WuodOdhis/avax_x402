@@ -62,6 +62,27 @@ pnpm register:agent
 pnpm demo
 ```
 
+## x402 Headers (Seller → Client)
+
+When the client requests an agent (`GET /agent/:id`), the seller replies `402 Payment Required` and includes these headers:
+
+- `x402-price`: minimal price in token units (e.g., 10000 for 0.01 USDC.e with 6 decimals)
+- `x402-currency`: currency name (USDC.e)
+- `x402-token`: ERC20 token address (Fuji USDC.e)
+- `x402-payee`: the seller’s receiving address
+- `x402-pay-endpoint`: relative path to verification endpoint (`/verify`)
+- `x402-chain-id`: 43113 (Fuji)
+
+The JSON body mirrors these values and includes a `task` hint.
+
+### Test x402 headers quickly
+
+```bash
+pnpm --filter @hack2build/scripts test:x402 http://localhost:4000 summarizer
+# Or include a tx hash you paid with to exercise /verify
+pnpm --filter @hack2build/scripts test:x402 http://localhost:4000 summarizer 0xYourTxHash
+```
+
 ## Deploy to Avalanche Fuji
 
 1) Build contracts:
@@ -106,6 +127,22 @@ Navigate to `http://localhost:3000`. Click an agent → "Run Agent" → approve 
 - Payments are verified on-chain via RPC, not client claims.
 - `PaymentReceipt` can store a proof that a payment occurred (optional in `/verify`).
 - Frontend enumerates agents by scanning `AgentRegistered` events from a configurable start block.
+
+## Local E2E (Anvil) – Optional
+
+Run a full off-chain simulation of the x402 flow using a local Anvil chain:
+
+```bash
+# Requires foundry (anvil) in PATH
+pnpm --filter @hack2build/scripts e2e:anvil
+```
+
+What it does:
+- Spawns Anvil on 8545
+- Deploys `AgentRegistry`, `PaymentReceipt`, and `MockUSDC` (6 decimals)
+- Starts the agent server on port 4001 pointing to Anvil and the mock token
+- Requests `/agent/summarizer`, approves + transfers mock USDC, then calls `/verify`
+- Prints verification JSON
 
 ## Avalanche Fuji Tips
 
