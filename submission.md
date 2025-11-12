@@ -15,12 +15,15 @@ Enable metered AI agent access using an HTTP 402 + x402 flow with on-chain verif
 - Server verifies receipt via RPC and can log an on-chain receipt in `PaymentReceipt`.
 
 ## Contracts (Fuji)
-- AgentRegistry: `AGENTREGISTRY_ADDRESS = 0x...`
-- PaymentReceipt: `PAYMENTRECEIPT_ADDRESS = 0x...`
-(Fill after deployment)
+- AgentRegistry: `0x00Df8e84CA792796092CEcFDc2c7cC241DD123bD`
+  - [View on Snowtrace](https://testnet.snowtrace.io/address/0x00Df8e84CA792796092CEcFDc2c7cC241DD123bD)
+- PaymentReceipt: `0x339b4Ee0c9873c02A883BA1Bedfdc601635F1AE2`
+  - [View on Snowtrace](https://testnet.snowtrace.io/address/0x339b4Ee0c9873c02A883BA1Bedfdc601635F1AE2)
 
 ## Demo Transaction Hash
-- Example: `0x...` (Fill after running the flow)
+- Payment tx: `0x3c2861867dca89fc29a53f82c2f55585756aea35098c3d26fa748db170b5e62a`
+  - [View on Snowtrace](https://testnet.snowtrace.io/tx/0x3c2861867dca89fc29a53f82c2f55585756aea35098c3d26fa748db170b5e62a)
+- This transaction demonstrates a successful USDC.e payment followed by x402 verification and agent task execution
 
 ## Local URLs
 - Frontend: http://localhost:3000
@@ -40,11 +43,28 @@ Enable metered AI agent access using an HTTP 402 + x402 flow with on-chain verif
 - Scripts (TS)
   - Deploy, Register demo agent, Demo receipt
 
+## Testing & Quality Assurance
+- ✅ **Unit Tests**: 8 Foundry tests covering `AgentRegistry` (3) and `PaymentReceipt` (5)
+- ✅ **x402 Compliance**: Standalone client (`scripts/test_x402_client.ts`) validates headers
+- ✅ **E2E Integration**: Local Anvil script (`scripts/e2e_local_anvil.ts`) simulates full payment flow
+- ✅ **Trustless Verification**: Server parses ERC20 Transfer logs to validate token/payee/amount
+- ✅ **Frontend UX**: Balance checks, approval flow, detailed error messages, wallet rejection handling
+
+Run tests:
+```bash
+pnpm test:contracts                                    # Foundry unit tests
+pnpm --filter @hack2build/scripts test:x402 http://localhost:4000 summarizer  # x402 headers
+pnpm --filter @hack2build/scripts e2e:anvil           # Full E2E simulation
+```
+
+## Demo Video & Screenshots
+- Coming soon (pending final deployment)
+
 ## Future Roadmap
 - Indexer for agents and receipts (PostgreSQL + subgraph or Foundry script)
 - Richer agent metadata and reputation mechanisms
 - Multi-currency support and dynamic pricing
 - Signature-based meta-transactions to reduce UX friction
-- On-chain proof linking ERC20 transfer event parsing (amount/payee validation)
+- Gasless approvals using EIP-2612 permit signatures
 
 

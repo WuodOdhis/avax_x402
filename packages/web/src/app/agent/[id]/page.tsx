@@ -69,6 +69,9 @@ export default function AgentPage({ params }: { params: { id: string } }) {
   const runAgent = useCallback(async () => {
     try {
       setStatus('Fetching payment requirement...');
+      setTxHash('');
+      setResultText('');
+      
       const resp = await fetch(`${config.server}/agent/${agentId}`, { cache: 'no-store' });
       if (resp.status !== 402) {
         const data = await resp.json().catch(() => ({}));
@@ -77,27 +80,68 @@ export default function AgentPage({ params }: { params: { id: string } }) {
       }
       const body = await resp.json();
       const { price, payee } = body.x402;
-      if (!config.usdc) throw new Error('USDC address is not configured');
+      if (!config.usdc) throw new Error('USDC address is not configured. Check .env.local');
 
       setStatus('Connecting wallet...');
-      const signer = await connect();
+      let signer;
+      try {
+        signer = await connect();
+      } catch (connectErr: any) {
+        if (connectErr?.code === 4001) {
+          throw new Error('Wallet connection rejected by user');
+        }
+        if (connectErr?.message?.includes('No wallet')) {
+          throw new Error('MetaMask not found. Please install MetaMask extension.');
+        }
+        throw new Error(`Wallet connection failed: ${connectErr?.message || 'Unknown error'}`);
+      }
+
       const token = new ethers.Contract(config.usdc, ERC20_ABI, signer);
       const from = await signer.getAddress();
       const priceBN = ethers.BigNumber.from(price);
+      
+      // Check balance
+      setStatus('Checking USDC.e balance...');
+      const balance: ethers.BigNumber = await token.balanceOf(from);
+      if (balance.lt(priceBN)) {
+        throw new Error(`Insufficient USDC.e balance. You have ${ethers.utils.formatUnits(balance, 6)} USDC.e but need ${ethers.utils.formatUnits(priceBN, 6)} USDC.e. Get test tokens from Avalanche Fuji faucet.`);
+      }
+
       // Check allowance and approve if needed
       setStatus('Checking allowance...');
       const currentAllowance: ethers.BigNumber = await token.allowance(from, payee);
       if (currentAllowance.lt(priceBN)) {
-        setStatus('Approving USDC.e...');
-        const approveTx = await token.approve(payee, priceBN);
-        await approveTx.wait();
+        setStatus('Requesting approval for USDC.e transfer...');
+        try {
+          const approveTx = await token.approve(payee, priceBN);
+          setStatus('Approval submitted. Waiting for confirmation...');
+          await approveTx.wait();
+          setStatus('Approval confirmed.');
+        } catch (approveErr: any) {
+          if (approveErr?.code === 4001 || approveErr?.code === 'ACTION_REJECTED') {
+            throw new Error('Approval rejected by user in wallet');
+          }
+          throw new Error(`Approval failed: ${approveErr?.message || 'Unknown error'}`);
+        }
       }
 
-      setStatus('Sending payment...');
-      const tx = await token.transfer(payee, priceBN);
-      setTxHash(tx.hash);
-      await tx.wait();
-      setStatus('Payment confirmed. Verifying...');
+      setStatus('Requesting payment transfer...');
+      let tx;
+      try {
+        tx = await token.transfer(payee, priceBN);
+        setTxHash(tx.hash);
+        setStatus('Payment submitted. Waiting for confirmation...');
+        await tx.wait();
+        setStatus('Payment confirmed. Verifying on server...');
+      } catch (transferErr: any) {
+        if (transferErr?.code === 4001 || transferErr?.code === 'ACTION_REJECTED') {
+          throw new Error('Payment transfer rejected by user in wallet');
+        }
+        if (transferErr?.message?.includes('insufficient funds')) {
+          throw new Error('Insufficient AVAX for gas fees. Get test AVAX from Avalanche Fuji faucet.');
+        }
+        throw new Error(`Transfer failed: ${transferErr?.message || 'Unknown error'}`);
+      }
 
       const ver = await fetch(`${config.server}/verify`, {
         method: 'POST',
@@ -106,12 +150,13 @@ export default function AgentPage({ params }: { params: { id: string } }) {
       });
       const result = await ver.json();
       if (!ver.ok || !result.verified) {
-        throw new Error(result?.error || 'Verification failed');
+        throw new Error(result?.error || 'Verification failed on server. Payment was made but task did not execute.');
       }
-      setStatus(result?.message || 'Verified');
+      setStatus('✓ Payment verified and task executed successfully!');
       setResultText(result?.result || '');
     } catch (e: any) {
-      setStatus(`Error: ${e?.message || 'Unknown error'}`);
+      console.error('runAgent error:', e);
+      setStatus(`❌ Error: ${e?.message || 'Unknown error'}`);
     }
   }, [agentId, connect, config.usdc, config.server, inputText]);
 

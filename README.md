@@ -151,11 +151,110 @@ What it does:
 - Faucet: `https://faucet.avax.network/?chain=fuji`
 - USDC.e (Fuji): `0x5425890298AED601595a70AB815c96711a31Bc65`
 
+## Testing & Quality Assurance
+
+### Unit Tests (Foundry)
+```bash
+pnpm test:contracts
+```
+Runs 8 tests:
+- `AgentRegistry`: registration, duplicate prevention, owner-only updates
+- `PaymentReceipt`: record payment, multiple payments, edge cases
+
+### x402 Header Compliance
+```bash
+# Test x402 headers (requires agent server running)
+pnpm --filter @hack2build/scripts test:x402 http://localhost:4000 summarizer
+
+# With payment verification (provide your tx hash)
+pnpm --filter @hack2build/scripts test:x402 http://localhost:4000 summarizer 0xYourTxHash
+```
+
+### End-to-End Integration (Local Anvil)
+```bash
+pnpm --filter @hack2build/scripts e2e:anvil
+```
+This simulates the complete flow on a local blockchain:
+1. Deploys contracts and MockUSDC
+2. Starts agent server pointing to Anvil
+3. Fetches x402 payment request
+4. Approves and transfers mock USDC
+5. Verifies payment and executes agent task
+
+## For Judges & Evaluators
+
+### Quick Start (5 minutes)
+1. **View Deployed Contracts**:
+   - AgentRegistry: [0x00Df8e84CA792796092CEcFDc2c7cC241DD123bD](https://testnet.snowtrace.io/address/0x00Df8e84CA792796092CEcFDc2c7cC241DD123bD)
+   - PaymentReceipt: [0x339b4Ee0c9873c02A883BA1Bedfdc601635F1AE2](https://testnet.snowtrace.io/address/0x339b4Ee0c9873c02A883BA1Bedfdc601635F1AE2)
+   - Example Payment: [0x3c2861867dca89fc29a53f82c2f55585756aea35098c3d26fa748db170b5e62a](https://testnet.snowtrace.io/tx/0x3c2861867dca89fc29a53f82c2f55585756aea35098c3d26fa748db170b5e62a)
+
+2. **Test Locally (No Fuji setup required)**:
+```bash
+git clone https://github.com/WuodOdhis/avax_x402.git
+cd avax_x402/hack2build-ai-payments
+pnpm install
+pnpm test:contracts        # Run Foundry tests
+pnpm --filter @hack2build/scripts e2e:anvil  # Full E2E on local chain
+```
+
+3. **Verify EIP-8004 Compliance**:
+   - Read `spec/eip-8004.md` for mapping documentation
+   - View example metadata: `packages/scripts/metadata/summarizer.json`
+   - See on-chain metadata hash in `AgentRegistry.agents[agentId].metadataHash`
+
+4. **Verify x402 Protocol**:
+```bash
+# Start services (in separate terminals)
+cd packages/agent-server && pnpm build && node dist/index.js
+cd packages/web && pnpm dev
+
+# Test x402 headers
+curl -i http://localhost:4000/agent/summarizer
+# Should return: 402 Payment Required + x402-* headers
+```
+
+5. **Test Frontend Flow** (requires MetaMask + Fuji USDC.e):
+   - Visit http://localhost:3000
+   - Connect MetaMask (will auto-switch to Fuji)
+   - Click agent → enter text → "Run Agent"
+   - Observe: approval → payment → verification → result
+
+### Key Features to Evaluate
+- ✅ **EIP-8004**: `AgentRegistry` stores `metadataHash` (keccak256) for integrity verification
+- ✅ **x402 Headers**: Server returns standard `x402-price`, `x402-currency`, `x402-token`, `x402-payee`, `x402-pay-endpoint`, `x402-chain-id`
+- ✅ **Trustless Verification**: Server parses ERC20 `Transfer(from, to, value)` logs and validates:
+  - Token contract address matches USDC.e
+  - Payee address matches seller
+  - Amount >= required price
+  - Transaction has ≥1 confirmations
+- ✅ **Frontend UX**: Balance checks, explicit approval flow, detailed error messages (wallet rejection, insufficient funds, network issues)
+- ✅ **Real Tasks**: Agents perform actual work (summarize, sentiment analysis) after payment verification
+
+### Architecture Verification
+```
+Client (Next.js)
+  ↓ GET /agent/:id
+Server (Express) → 402 + x402 headers
+  ↓
+Client → ERC20.approve(payee, amount)
+Client → ERC20.transfer(payee, amount)
+  ↓ POST /verify { txHash, agentId, text }
+Server → RPC.getTransactionReceipt(txHash)
+Server → Parse Transfer logs → Validate token/payee/amount
+Server → Execute agent task → Return result
+Server → (Optional) PaymentReceipt.recordPayment()
+```
+
 ## Hackathon Submission Checklist
 
-- Deployed contract addresses (Fuji)
-- Demo transaction hashes
-- Localhost URLs for frontend and agent server
-- Short demo video and architecture diagram
+- ✅ Deployed contract addresses (Fuji) - see `submission.md`
+- ✅ Demo transaction hash with Snowtrace links
+- ✅ Localhost URLs for frontend and agent server
+- ✅ EIP-8004 compliance documentation (`spec/eip-8004.md`)
+- ✅ x402 header compliance with test client
+- ✅ Trustless payment verification (ERC20 log parsing)
+- ✅ Unit tests (8 Foundry tests) + E2E integration tests
+- ⏳ Demo video (pending)
 
 
